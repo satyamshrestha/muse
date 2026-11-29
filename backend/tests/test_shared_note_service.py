@@ -275,3 +275,40 @@ def test_delete_shared_note_rejects_missing_note(db: Session):
 
     with pytest.raises(ValueError, match="Shared note not found"):
         service.delete_note(group.id, uuid4(), user.id)
+
+
+def test_list_shared_notes_passes_pagination_to_repository(
+    db: Session,
+    monkeypatch,
+):
+    user = create_user(db)
+    group = create_group(db, user)
+    service = SharedNoteService(db)
+
+    captured = {}
+
+    def fake_list_by_group(*, group_id, limit, offset):
+        captured["group_id"] = group_id
+        captured["limit"] = limit
+        captured["offset"] = offset
+        return []
+
+    monkeypatch.setattr(
+        service.note_repository,
+        "list_by_group",
+        fake_list_by_group,
+    )
+
+    result = service.list_notes(
+        group.id,
+        user.id,
+        limit=5,
+        offset=10,
+    )
+
+    assert result == []
+    assert captured == {
+        "group_id": group.id,
+        "limit": 5,
+        "offset": 10,
+    }
