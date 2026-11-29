@@ -253,3 +253,24 @@ def test_list_shared_notes_rejects_invalid_pagination(client):
     )
 
     assert result.status_code == 422
+
+
+
+def test_list_shared_notes_rejects_limit_over_100_and_negative_offset(
+    client,
+):
+    headers = create_authenticated_user(client)
+    group = create_group(client, headers)
+
+    excessive_limit = client.get(
+        f"/api/v1/groups/{group['id']}/shared-notes?limit=101",
+        headers=headers,
+    )
+
+    negative_offset = client.get(
+        f"/api/v1/groups/{group['id']}/shared-notes?offset=-1",
+        headers=headers,
+    )
+
+    assert excessive_limit.status_code == 422
+    assert negative_offset.status_code == 422
