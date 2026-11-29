@@ -1,4 +1,6 @@
 from uuid import uuid4
+from datetime import datetime, timezone
+
 
 from sqlalchemy.orm import Session
 
@@ -194,3 +196,33 @@ def test_delete_shared_note(db: Session):
     db.commit()
 
     assert repository.get_by_id_for_group(note_id, group.id) is None
+
+
+def test_list_by_group_uses_id_as_tiebreaker_for_equal_timestamps(
+    db: Session,
+):
+    user = create_user(db)
+    group = create_group(db)
+    repository = SharedNoteRepository(db)
+
+    first = repository.create(
+        group.id, user.id, "First", "First note."
+    )
+    second = repository.create(
+        group.id, user.id, "Second", "Second note."
+    )
+
+    shared_timestamp = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    first.created_at = shared_timestamp
+    second.created_at = shared_timestamp
+    db.flush()
+
+    notes = repository.list_by_group(group.id)
+
+    expected_ids = sorted(
+        [first.id, second.id],
+        key=lambda note_id: note_id.int,
+        reverse=True,
+    )
+
+    assert [note.id for note in notes] == expected_ids
