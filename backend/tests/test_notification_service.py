@@ -245,3 +245,31 @@ def test_quiet_hours_use_user_timezone(
 def test_invalid_quiet_hours_are_rejected(start, end):
     with pytest.raises(NotificationPreferenceError):
         NotificationService.validate_quiet_hours(start, end)
+
+
+def test_create_notification_rolls_back_when_repository_creation_fails(db):
+    user = create_user(db)
+    service = build_service(db)
+    rollback_called = False
+
+    def fail_creation(**kwargs):
+        raise RuntimeError("Database operation failed")
+
+    original_rollback = service.db.rollback
+
+    def track_rollback():
+        nonlocal rollback_called
+        rollback_called = True
+        original_rollback()
+
+    service.repository.create = fail_creation
+    service.db.rollback = track_rollback
+
+    with pytest.raises(RuntimeError, match="Database operation failed"):
+        service.create_for_user(
+            user_id=user.id,
+            notification_type="group_activity",
+            title="Group update",
+        )
+
+    assert rollback_called
