@@ -114,3 +114,16 @@ def test_notification_list_validates_pagination(client, db):
         assert response.status_code == 422
     finally:
         app.dependency_overrides.pop(get_current_user_id, None)
+
+
+def test_notification_endpoints_require_authentication(client):
+    endpoints = [
+        ("GET", "/api/v1/notifications"),
+        ("GET", "/api/v1/notifications/unread-count"),
+        ("PATCH", f"/api/v1/notifications/{uuid4()}/read"),
+        ("POST", "/api/v1/notifications/read-all"),
+    ]
+
+    for method, url in endpoints:
+        response = client.request(method, url)
+        assert response.status_code == 401
