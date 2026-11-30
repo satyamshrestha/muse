@@ -147,3 +147,25 @@ def test_mark_all_read_only_affects_owned_unread_notifications(db):
         other_notification.id,
         other_user.id,
     ).read_at is None
+
+
+def test_list_by_user_uses_id_as_tiebreaker_for_equal_timestamps(db):
+    from datetime import datetime, timezone
+
+    user = create_user(db)
+    repository = NotificationRepository(db)
+
+    first = create_notification(repository, user.id, "first")
+    second = create_notification(repository, user.id, "second")
+
+    shared_timestamp = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    first.created_at = shared_timestamp
+    second.created_at = shared_timestamp
+    db.commit()
+
+    notifications = repository.list_by_user(user.id)
+
+    assert [item.id for item in notifications] == sorted(
+        [first.id, second.id],
+        reverse=True,
+    )

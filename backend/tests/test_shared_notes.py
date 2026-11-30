@@ -255,7 +255,6 @@ def test_list_shared_notes_rejects_invalid_pagination(client):
     assert result.status_code == 422
 
 
-
 def test_list_shared_notes_rejects_limit_over_100_and_negative_offset(
     client,
 ):
