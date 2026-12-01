@@ -180,3 +180,34 @@ def test_plan_repository_delete(db):
     db.commit()
 
     assert repository.get_by_id(plan_id) is None
+
+
+def test_plan_repository_list_by_group_uses_id_as_tiebreaker_for_equal_timestamps(db):
+    user = create_test_user(db)
+    group = create_test_group(db)
+    repository = PlanRepository(db)
+
+    plans = [
+        repository.create(
+            group_id=group.id,
+            created_by=user.id,
+            title=f"Plan {index}",
+        )
+        for index in range(3)
+    ]
+
+    shared_timestamp = datetime(2026, 12, 1, tzinfo=timezone.utc)
+
+    for plan in plans:
+        plan.created_at = shared_timestamp
+
+    db.commit()
+
+    result = repository.list_by_group(group.id)
+
+    expected_ids = sorted(
+        [plan.id for plan in plans],
+        reverse=True,
+    )
+
+    assert [plan.id for plan in result] == expected_ids
