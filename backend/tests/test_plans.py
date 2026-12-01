@@ -219,3 +219,30 @@ def test_list_plans_rejects_invalid_pagination(client, db):
     )
 
     assert result.status_code == 422
+
+
+def test_create_update_and_delete_plan_require_authentication(client, db):
+    headers, _ = create_authenticated_user(client, db)
+    group = create_group(client, headers)
+    plan = create_plan(client, headers, group["id"])
+
+    create = client.post(
+        f"/api/v1/groups/{group['id']}/plans",
+        json={"title": "Unauthorized Plan"},
+    )
+
+    update = client.put(
+        f"/api/v1/groups/{group['id']}/plans/{plan['id']}",
+        json={
+            "title": "Unauthorized Update",
+            "description": None,
+        },
+    )
+
+    delete = client.delete(
+        f"/api/v1/groups/{group['id']}/plans/{plan['id']}",
+    )
+
+    assert create.status_code == 401
+    assert update.status_code == 401
+    assert delete.status_code == 401
