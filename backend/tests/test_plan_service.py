@@ -362,3 +362,27 @@ def test_plan_service_delete_plan_rejects_non_creator(db):
             plan_id=plan.id,
             user_id=other_user.id,
         )
+
+
+def test_plan_service_create_plan_does_not_commit_when_repository_fails(db, monkeypatch):
+    user, group, service = create_plan_context(db)
+    commit_called = False
+
+    def fail_create(**kwargs):
+        raise RuntimeError("Database error")
+
+    def track_commit():
+        nonlocal commit_called
+        commit_called = True
+
+    monkeypatch.setattr(service.plan_repository, "create", fail_create)
+    monkeypatch.setattr(service.db, "commit", track_commit)
+
+    with pytest.raises(RuntimeError, match="Database error"):
+        service.create_plan(
+            group_id=group.id,
+            user_id=user.id,
+            title="Failed plan",
+        )
+
+    assert commit_called is False
