@@ -1,4 +1,5 @@
 from uuid import uuid4
+from unittest.mock import Mock
 
 import pytest
 
@@ -329,3 +330,29 @@ def test_delete_interaction_rejects_another_users_record(db):
         )
 
     assert service.get_interaction(interaction.id, owner.id) is not None
+
+
+def test_create_interaction_does_not_commit_when_repository_creation_fails(
+    db,
+    monkeypatch,
+):
+    user = create_user(db)
+    recommendation = create_recommendation(db, user.id)
+
+    service = RecommendationInteractionService(db)
+    commit_mock = Mock()
+
+    def fail_create(**kwargs):
+        raise RuntimeError("Database write failed")
+
+    monkeypatch.setattr(service.repository, "create", fail_create)
+    monkeypatch.setattr(db, "commit", commit_mock)
+
+    with pytest.raises(RuntimeError, match="Database write failed"):
+        service.create_interaction(
+            user_id=user.id,
+            recommendation_id=recommendation.id,
+            interaction_type="liked",
+        )
+
+    commit_mock.assert_not_called()
