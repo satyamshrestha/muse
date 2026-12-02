@@ -376,3 +376,30 @@ def test_delete_foreign_interaction_returns_404(client, db):
     )
 
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("POST", "/api/v1/recommendation-interactions"),
+        ("GET", "/api/v1/recommendation-interactions"),
+        ("GET", f"/api/v1/recommendation-interactions/{uuid4()}"),
+        (
+            "GET",
+            f"/api/v1/recommendation-interactions/recommendation/{uuid4()}",
+        ),
+        (
+            "GET",
+            "/api/v1/recommendation-interactions/type/clicked",
+        ),
+        ("DELETE", f"/api/v1/recommendation-interactions/{uuid4()}"),
+    ],
+)
+def test_recommendation_interaction_endpoints_require_authentication(
+    client,
+    method,
+    path,
+):
+    response = client.request(method, path)
+
+    assert response.status_code in (401, 403)
