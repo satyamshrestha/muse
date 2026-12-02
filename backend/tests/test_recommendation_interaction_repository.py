@@ -1,4 +1,5 @@
 from uuid import uuid4
+from datetime import datetime, timezone
 
 from app.models.recommendation import Recommendation
 from app.models.user import User
@@ -277,3 +278,30 @@ def test_delete_rejects_another_users_interaction(db):
         interaction.id,
         owner.id,
     ) is not None
+
+
+def test_get_interactions_for_user_uses_id_as_tiebreaker_for_equal_timestamps(db):
+    user = create_user(db)
+    recommendation = create_recommendation(db, user.id)
+
+    interactions = [
+        create_interaction(db, user.id, recommendation.id)
+        for _ in range(3)
+    ]
+
+    shared_timestamp = datetime(2026, 12, 2, tzinfo=timezone.utc)
+
+    for interaction in interactions:
+        interaction.created_at = shared_timestamp
+
+    db.flush()
+
+    repository = RecommendationInteractionRepository(db)
+    results = repository.get_for_user(user.id)
+
+    expected_ids = sorted(
+        [interaction.id for interaction in interactions],
+        reverse=True,
+    )
+
+    assert [interaction.id for interaction in results] == expected_ids
