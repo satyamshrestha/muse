@@ -1,4 +1,5 @@
 from uuid import uuid4
+import pytest
 
 from app.auth.jwt import get_current_user_id
 from app.models.user import User
@@ -67,3 +68,20 @@ def test_user_interest_api(db, client):
         client.app.dependency_overrides.pop(
             get_user_interest_service, None
         )
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["GET", "PUT"],
+)
+def test_user_interest_endpoints_require_authentication(
+    client,
+    method,
+):
+    response = client.request(
+        method,
+        "/api/v1/interests",
+        json={"interests": ["Programming"]} if method == "PUT" else None,
+    )
+
+    assert response.status_code in (401, 403)
