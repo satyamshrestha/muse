@@ -1,5 +1,5 @@
 from uuid import uuid4
-
+from unittest.mock import Mock
 import pytest
 
 from app.models.user import User
@@ -93,3 +93,28 @@ def test_invalid_replacement_preserves_existing_interests(db):
     assert [
         record.interest for record in service.get_for_user(user.id)
     ] == ["Programming"]
+
+
+def test_replace_rolls_back_when_repository_fails(db, monkeypatch):
+    user = create_user(db)
+    service = UserInterestService(db)
+
+    rollback_mock = Mock()
+    commit_mock = Mock()
+
+    def fail_replace(**kwargs):
+        raise RuntimeError("Database write failed")
+
+    monkeypatch.setattr(
+        service.repository,
+        "replace_for_user",
+        fail_replace,
+    )
+    monkeypatch.setattr(db, "rollback", rollback_mock)
+    monkeypatch.setattr(db, "commit", commit_mock)
+
+    with pytest.raises(RuntimeError, match="Database write failed"):
+        service.replace_for_user(user.id, ["Programming"])
+
+    rollback_mock.assert_called_once()
+    commit_mock.assert_not_called()
