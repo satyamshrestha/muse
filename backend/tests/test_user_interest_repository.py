@@ -92,3 +92,19 @@ def test_replace_with_empty_list_clears_interests(db):
     db.commit()
 
     assert repository.get_by_user_id(user.id) == []
+
+
+def test_different_users_can_have_the_same_interest(db):
+    user = create_user(db)
+    other_user = create_user(db)
+    repository = UserInterestRepository(db)
+
+    repository.replace_for_user(user.id, ["Programming"])
+    repository.replace_for_user(other_user.id, ["Programming"])
+    db.commit()
+
+    user_interests = repository.get_by_user_id(user.id)
+    other_user_interests = repository.get_by_user_id(other_user.id)
+
+    assert [item.interest for item in user_interests] == ["Programming"]
+    assert [item.interest for item in other_user_interests] == ["Programming"]
