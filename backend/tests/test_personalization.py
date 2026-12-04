@@ -491,3 +491,75 @@ def test_claim_invitation_requires_authentication(client):
     )
 
     assert response.status_code == 401
+
+
+def test_update_personalization_replaces_existing_preferences(client):
+    email = f"{uuid4()}@example.com"
+    password = "Password123!"
+
+    signup_response = client.post(
+        "/api/v1/auth/signup",
+        json={
+            "email": email,
+            "password": password,
+            "display_name": "Preference Replacement User",
+        },
+    )
+    assert signup_response.status_code == 201
+
+    login_response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": email,
+            "password": password,
+        },
+    )
+    assert login_response.status_code == 200
+
+    headers = {
+        "Authorization": (
+            f"Bearer {login_response.json()['access_token']}"
+        ),
+    }
+
+    payload = {
+        "interests": [],
+        "preferences": {
+            "theme": "dark",
+            "language": "en",
+        },
+        "feature_preferences": {},
+        "notifications": {
+            "enabled": True,
+            "daily_drop_enabled": True,
+            "group_activity_enabled": True,
+        },
+    }
+
+    first_response = client.put(
+        "/api/v1/personalization",
+        headers=headers,
+        json=payload,
+    )
+    assert first_response.status_code == 200
+
+    payload["preferences"] = {
+        "theme": "light",
+    }
+
+    second_response = client.put(
+        "/api/v1/personalization",
+        headers=headers,
+        json=payload,
+    )
+    assert second_response.status_code == 200
+
+    response = client.get(
+        "/api/v1/personalization",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["preferences"] == {
+        "theme": "light",
+    }
