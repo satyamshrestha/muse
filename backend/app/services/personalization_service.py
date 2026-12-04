@@ -77,6 +77,7 @@ class PersonalizationService:
             db.rollback()
             raise
 
+
     def save_personalization(
         self,
         user_id: UUID,
@@ -89,36 +90,44 @@ class PersonalizationService:
         quiet_hours_start: int | None = None,
         quiet_hours_end: int | None = None,
     ) -> None:
-        user = self.user_repository.get_by_id(user_id)
+        db = self.user_repository.db
 
-        if not user:
-            raise UserNotFoundException()
+        try:
+            user = self.user_repository.get_by_id(user_id)
 
-        self.user_interest_repository.replace_for_user(
-            user_id=user_id,
-            interests=interests,
-        )
+            if not user:
+                raise UserNotFoundException()
 
-        self.user_preference_repository.replace_for_user(
-            user_id=user_id,
-            preferences=preferences,
-        )
+            self.user_interest_repository.replace_for_user(
+                user_id=user_id,
+                interests=interests,
+            )
 
-        self.feature_preference_repository.replace_for_user(
-            user_id=user_id,
-            feature_preferences=feature_preferences,
-        )
+            self.user_preference_repository.replace_for_user(
+                user_id=user_id,
+                preferences=preferences,
+            )
 
-        self.notification_preference_repository.upsert(
-            user_id=user_id,
-            enabled=notification_enabled,
-            daily_drop_enabled=daily_drop_enabled,
-            group_activity_enabled=group_activity_enabled,
-            quiet_hours_start=quiet_hours_start,
-            quiet_hours_end=quiet_hours_end,
-        )
+            self.feature_preference_repository.replace_for_user(
+                user_id=user_id,
+                feature_preferences=feature_preferences,
+            )
 
-        self.user_repository.db.commit()
+            self.notification_preference_repository.upsert(
+                user_id=user_id,
+                enabled=notification_enabled,
+                daily_drop_enabled=daily_drop_enabled,
+                group_activity_enabled=group_activity_enabled,
+                quiet_hours_start=quiet_hours_start,
+                quiet_hours_end=quiet_hours_end,
+            )
+
+            db.commit()
+
+        except Exception:
+            db.rollback()
+            raise
+
 
     def get_personalization(
         self,

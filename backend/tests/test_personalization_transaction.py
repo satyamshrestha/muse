@@ -109,3 +109,30 @@ def test_claim_configuration_rolls_back_when_user_is_missing():
     invitation_service.claim.assert_not_called()
     db.commit.assert_not_called()
     db.rollback.assert_called_once()
+
+
+def test_save_personalization_rolls_back_when_preference_replacement_fails():
+    user = SimpleNamespace(id=uuid4())
+
+    service, db, _, _ = build_service(user=user)
+
+    service.user_preference_repository.replace_for_user.side_effect = (
+        RuntimeError("Preference replacement failed")
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Preference replacement failed",
+    ):
+        service.save_personalization(
+            user_id=user.id,
+            interests=["coding"],
+            preferences={"theme": "dark"},
+            feature_preferences={"daily_drop": "high"},
+            notification_enabled=True,
+            daily_drop_enabled=True,
+            group_activity_enabled=True,
+        )
+
+    db.rollback.assert_called_once()
+    db.commit.assert_not_called()
